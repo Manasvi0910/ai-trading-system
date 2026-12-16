@@ -51,8 +51,18 @@ def _build_model() -> OpenAIChatModel:
     """Builds the shared OpenAI-compatible model, routed through Vocareum's proxy
     when a Vocareum key (starts with "voc-") is configured, or directly to OpenAI
     otherwise.
+
+    The underlying OpenAI SDK client validates that an api_key is a non-empty
+    string *at construction time*, before any network call is made. If no real
+    key is configured yet, we still need this module to import successfully (so
+    the app can start and show main.py's "no API key configured" warning,
+    rather than crashing before that warning ever renders) — so we pass a
+    harmless placeholder here. An actual agent run with no real key will still
+    fail with a clear authentication error from the API, which the UI's
+    try/except blocks already surface via st.error(...).
     """
-    provider = OpenAIProvider(base_url=config.OPENAI_BASE_URL, api_key=config.OPENAI_API_KEY)
+    api_key = config.OPENAI_API_KEY or "not-configured"
+    provider = OpenAIProvider(base_url=config.OPENAI_BASE_URL, api_key=api_key)
     return OpenAIChatModel(config.OPENAI_MODEL, provider=provider)
 
 

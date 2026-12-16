@@ -62,26 +62,33 @@ if not config.OPENAI_API_KEY:
 # =============================================================================
 with st.sidebar:
     st.header("Controls")
-    symbol_input = st.text_input("Stock Symbol", value=st.session_state.symbol)
-    if st.button("Load Symbol", width="stretch"):
-        st.session_state.symbol = symbol_input.strip().upper()
-        for _key in (
-            "market_report",
-            "strategy_report",
-            "compliance_report",
-            "risk_report",
-            "supervisor_decision",
-            "trading_signal_decision",
-        ):
-            st.session_state[_key] = None
-        st.rerun()
+    symbol_input = st.text_input("Stock Symbol", value=st.session_state.symbol, key="symbol_input")
+    if st.button("Load Symbol", width="stretch", key="load_symbol_btn"):
+        normalized_symbol = symbol_input.strip().upper()
+        if not normalized_symbol:
+            st.error("Please enter a stock symbol before loading — the ticker field can't be blank.")
+        else:
+            st.session_state.symbol = normalized_symbol
+            for _key in (
+                "market_report",
+                "strategy_report",
+                "compliance_report",
+                "risk_report",
+                "supervisor_decision",
+                "trading_signal_decision",
+            ):
+                st.session_state[_key] = None
+            st.rerun()
 
     st.caption(f"Active symbol: **{st.session_state.symbol}**")
     st.divider()
 
     st.subheader("Run Agents")
 
-    if st.button("🔍 Market Analyst", width="stretch"):
+    has_symbol = bool(st.session_state.symbol)
+    no_symbol_help = None if has_symbol else "Load a stock symbol first."
+
+    if st.button("🔍 Market Analyst", width="stretch", disabled=not has_symbol, help=no_symbol_help, key="market_analyst_btn"):
         with st.spinner("Market Analyst is researching..."):
             try:
                 st.session_state.market_report = run_market_analyst(st.session_state.symbol)
@@ -89,7 +96,7 @@ with st.sidebar:
                 st.session_state.market_report = None
                 st.error(f"Market Analyst failed: {exc}")
 
-    if st.button("📊 Strategy Agent", width="stretch"):
+    if st.button("📊 Strategy Agent", width="stretch", disabled=not has_symbol, help=no_symbol_help, key="strategy_agent_btn"):
         with st.spinner("Strategy Agent is forming a view..."):
             try:
                 st.session_state.strategy_report = run_strategy_agent(st.session_state.symbol)
@@ -97,7 +104,7 @@ with st.sidebar:
                 st.session_state.strategy_report = None
                 st.error(f"Strategy Agent failed: {exc}")
 
-    if st.button("⚖️ Regulatory Agent", width="stretch"):
+    if st.button("⚖️ Regulatory Agent", width="stretch", disabled=not has_symbol, help=no_symbol_help, key="regulatory_agent_btn"):
         with st.spinner("Regulatory Agent is checking compliance..."):
             try:
                 result = run_regulatory_agent(st.session_state.symbol)
@@ -106,7 +113,7 @@ with st.sidebar:
                 st.session_state.compliance_report = None
                 st.error(f"Regulatory Agent failed: {exc}")
 
-    if st.button("🛡️ Risk Manager", width="stretch"):
+    if st.button("🛡️ Risk Manager", width="stretch", disabled=not has_symbol, help=no_symbol_help, key="risk_manager_btn"):
         with st.spinner("Risk Manager is assessing exposure..."):
             try:
                 st.session_state.risk_report = run_risk_manager(st.session_state.symbol)
@@ -114,7 +121,7 @@ with st.sidebar:
                 st.session_state.risk_report = None
                 st.error(f"Risk Manager failed: {exc}")
 
-    if st.button("🎯 Trading Signal Agent", width="stretch"):
+    if st.button("🎯 Trading Signal Agent", width="stretch", disabled=not has_symbol, help=no_symbol_help, key="trading_signal_agent_btn"):
         with st.spinner("Trading Signal Agent is deciding..."):
             try:
                 st.session_state.trading_signal_decision = run_trading_signal_agent(st.session_state.symbol)
@@ -127,11 +134,19 @@ with st.sidebar:
         st.session_state[k] is not None
         for k in ("market_report", "strategy_report", "compliance_report", "risk_report")
     )
+    supervisor_disabled = not has_symbol or not all_reports_ready
+    if not has_symbol:
+        supervisor_help = no_symbol_help
+    elif not all_reports_ready:
+        supervisor_help = "Run Market Analyst, Strategy, Regulatory, and Risk Manager first."
+    else:
+        supervisor_help = None
     supervisor_clicked = st.button(
         "👔 Supervisor (final decision)",
         width="stretch",
-        disabled=not all_reports_ready,
-        help=None if all_reports_ready else "Run Market Analyst, Strategy, Regulatory, and Risk Manager first.",
+        disabled=supervisor_disabled,
+        help=supervisor_help,
+        key="supervisor_btn",
     )
     if not all_reports_ready:
         st.caption("⏳ Supervisor needs all four reports above before it can run.")
